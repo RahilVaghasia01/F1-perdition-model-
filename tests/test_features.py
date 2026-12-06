@@ -1,0 +1,51 @@
+import pandas as pd
+
+from apex.features.build import FEATURES, build_features
+
+
+def _table():
+    rows = []
+    for round_number in (1, 2, 3):
+        for driver, team, grid, finish in [("AAA", "t1", 1.0, 1.0), ("BBB", "t2", 2.0, 2.0)]:
+            rows.append(
+                {
+                    "season": 2019, "round": round_number, "driver": driver,
+                    "driver_id": driver.lower(), "team_id": team, "team": team,
+                    "grid": grid, "finish": finish, "classified": True,
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def test_features_ignore_current_and_future_results():
+    base = _table()
+    altered = base.copy()
+    late = altered["round"] >= 2
+    altered.loc[late, "finish"] = 20.0
+    altered.loc[late, "classified"] = False
+
+    a = build_features(base)
+    b = build_features(altered)
+
+    early = a["round"] <= 2  # race 2's features may only use race 1
+    pd.testing.assert_frame_equal(
+        a.loc[early, FEATURES].reset_index(drop=True),
+        b.loc[early, FEATURES].reset_index(drop=True),
+    )
+    # sanity check: race 3 does use race 2, so it must differ
+    assert not a.loc[~early, "driver_form"].equals(b.loc[~early, "driver_form"])
+
+
+def test_first_race_has_no_history():
+    features = build_features(_table())
+    first = features[features["round"] == 1]
+    assert first["driver_form"].isna().all()
+    assert first["team_form"].isna().all()
+
+
+def test_pit_lane_start_goes_to_the_back():
+    table = _table()
+    table.loc[(table["round"] == 1) & (table["driver"] == "AAA"), "grid"] = 0.0
+    features = build_features(table)
+    first = features[features["round"] == 1].set_index("driver")
+    assert first.loc["AAA", "grid_clean"] == 3.0
