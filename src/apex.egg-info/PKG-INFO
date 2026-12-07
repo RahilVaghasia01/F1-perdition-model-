@@ -7,6 +7,8 @@ Requires-Dist: pandas>=3.0
 Requires-Dist: pyarrow>=25
 Requires-Dist: duckdb>=1.0
 Requires-Dist: tqdm>=4.66
+Requires-Dist: lightgbm>=4.0
+Requires-Dist: scikit-learn>=1.5
 Provides-Extra: dev
 Requires-Dist: pytest==8.3.4; extra == "dev"
 Requires-Dist: ruff==0.8.4; extra == "dev"
