@@ -2,11 +2,12 @@ import pandas as pd
 
 from apex import config
 
-FEATURES = ["grid_clean", "driver_form", "driver_dnf_rate", "team_form"]
+QUALI_FEATURES = ["quali_gap_pct", "teammate_quali_gap_pct"]
+FEATURES = ["grid_clean", "driver_form", "driver_dnf_rate", "team_form"] + QUALI_FEATURES
 KEYS = ["season", "round", "driver", "driver_id", "team_id"]
 
 
-def build_features(table: pd.DataFrame) -> pd.DataFrame:
+def build_features(table: pd.DataFrame, quali: pd.DataFrame | None = None) -> pd.DataFrame:
     """One row per driver per race. Features use only strictly earlier races."""
     t = table.sort_values(["season", "round", "driver_id"]).reset_index(drop=True)
     race = t.groupby(["season", "round"])
@@ -40,12 +41,19 @@ def build_features(table: pd.DataFrame) -> pd.DataFrame:
         how="left",
     )
 
+    if quali is None:
+        for name in QUALI_FEATURES:
+            t[name] = float("nan")
+    else:
+        t = t.merge(quali, on=["season", "round", "driver_id"], how="left")
+
     return t[KEYS + ["finish"] + FEATURES]
 
 
 def main() -> int:
     table = pd.read_parquet(config.PROCESSED / "race_results.parquet")
-    features = build_features(table)
+    quali = pd.read_parquet(config.PROCESSED / "quali_results.parquet")
+    features = build_features(table, quali)
     features.to_parquet(config.PROCESSED / "features.parquet", index=False)
     print(features.shape)
     print(features[FEATURES].isna().mean().round(3))

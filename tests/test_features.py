@@ -49,3 +49,20 @@ def test_pit_lane_start_goes_to_the_back():
     features = build_features(table)
     first = features[features["round"] == 1].set_index("driver")
     assert first.loc["AAA", "grid_clean"] == 3.0
+
+def test_quali_features_are_joined_per_driver():
+    quali = pd.DataFrame(
+        {
+            "season": [2019, 2019],
+            "round": [1, 1],
+            "driver_id": ["aaa", "bbb"],
+            "quali_gap_pct": [0.0, 1.5],
+            "teammate_quali_gap_pct": [-0.5, 0.5],
+        }
+    )
+
+    features = build_features(_table(), quali)
+
+    first = features[features["round"] == 1].set_index("driver")
+    assert first.loc["BBB", "quali_gap_pct"] == 1.5
+    assert features[features["round"] == 2]["quali_gap_pct"].isna().all()
