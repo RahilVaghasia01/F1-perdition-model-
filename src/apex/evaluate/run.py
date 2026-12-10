@@ -18,7 +18,8 @@ def main() -> int:
         name: metrics.backtest(table, predict, first_season=2019)
         for name, predict in PREDICTORS.items()
     }
-    results["lightgbm"] = model_backtest.walk_forward(features, first_test_season=2019)
+    results["lgbm"] = model_backtest.walk_forward(features, residual=False)
+    results["lgbm_resid"] = model_backtest.walk_forward(features, residual=True)
 
     summary = pd.concat(
         {name: r.groupby("season")[["mae", "spearman"]].mean() for name, r in results.items()},
@@ -26,16 +27,17 @@ def main() -> int:
     )
     print(summary.round(3))
 
-    print("\nlightgbm vs grid (positive = lightgbm better)")
-    for column, higher_is_better in METRICS:
-        r = compare.paired_bootstrap(
-            results["grid"], results["lightgbm"], column, higher_is_better
-        )
-        print(
-            f"{column:9s} {r['mean_improvement']:+.3f}  "
-            f"95% CI [{r['ci_low']:+.3f}, {r['ci_high']:+.3f}]  "
-            f"better in {r['share_of_races_better']:.0%} of {r['races']} races"
-        )
+    for model in ("lgbm", "lgbm_resid"):
+        print(f"\n{model} vs grid (positive = {model} better)")
+        for column, higher_is_better in METRICS:
+            r = compare.paired_bootstrap(
+                results["grid"], results[model], column, higher_is_better
+            )
+            print(
+                f"{column:9s} {r['mean_improvement']:+.3f}  "
+                f"95% CI [{r['ci_low']:+.3f}, {r['ci_high']:+.3f}]  "
+                f"better in {r['share_of_races_better']:.0%} of {r['races']} races"
+            )
     return 0
 
 

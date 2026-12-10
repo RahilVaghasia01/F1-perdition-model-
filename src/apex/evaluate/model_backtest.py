@@ -19,9 +19,15 @@ PARAMS = {
 
 
 def walk_forward(
-    features: pd.DataFrame, first_test_season: int = 2019, params: dict | None = None
+    features: pd.DataFrame,
+    first_test_season: int = 2019,
+    params: dict | None = None,
+    residual: bool = False,
 ) -> pd.DataFrame:
-    """Train on seasons before N, predict season N. Never looks forward."""
+    """Train on seasons before N, predict season N. Never looks forward.
+
+    residual=True trains on (finish - grid) and ranks by grid + predicted change.
+    """
     rows = []
     for season in sorted(features["season"].unique()):
         if season < first_test_season:
@@ -29,12 +35,16 @@ def walk_forward(
         train = features[features["season"] < season].dropna(subset=["finish"])
         test = features[features["season"] == season]
 
+        target = train["finish"] - train["grid_clean"] if residual else train["finish"]
         model = lgb.LGBMRegressor(**(params or PARAMS))
-        model.fit(train[FEATURES], train["finish"])
+        model.fit(train[FEATURES], target)
 
         for round_number, race in test.groupby("round"):
             race = race.dropna(subset=["finish"])
-            score = pd.Series(model.predict(race[FEATURES]), index=race.index)
+            predicted = model.predict(race[FEATURES])
+            if residual:
+                predicted = predicted + race["grid_clean"].to_numpy()
+            score = pd.Series(predicted, index=race.index)
             rows.append(
                 {"season": season, "round": round_number, **metrics.race_metrics(race, score)}
             )

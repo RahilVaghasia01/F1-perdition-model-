@@ -42,3 +42,22 @@ def test_walk_forward_trains_only_on_earlier_seasons(monkeypatch):
 
     assert trained_on == [{2018}, {2018, 2019}]
     assert set(result["season"]) == {2019, 2020}
+
+def test_residual_model_that_predicts_no_change_reproduces_the_grid(monkeypatch):
+    features = _features()
+
+    class Zero:
+        def __init__(self, **params):
+            pass
+
+        def fit(self, X, y):
+            return self
+
+        def predict(self, X):
+            return np.zeros(len(X))
+
+    monkeypatch.setattr(model_backtest.lgb, "LGBMRegressor", Zero)
+
+    result = model_backtest.walk_forward(features, first_test_season=2019, residual=True)
+
+    assert (result["spearman"] == 1).all()  # grid order == finish order in this fixture
