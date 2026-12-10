@@ -3,11 +3,57 @@ import pandas as pd
 from apex import config
 
 QUALI_FEATURES = ["quali_gap_pct", "teammate_quali_gap_pct"]
-FEATURES = ["grid_clean", "driver_form", "driver_dnf_rate", "team_form"] + QUALI_FEATURES
+CIRCUIT_FEATURES = ["circuit_abs_move", "circuit_dnf_rate", "driver_circuit_gain"]
+FEATURES = (
+    ["grid_clean", "driver_form", "driver_dnf_rate", "team_form"]
+    + QUALI_FEATURES
+    + CIRCUIT_FEATURES
+)
 KEYS = ["season", "round", "driver", "driver_id", "team_id"]
 
+SHRINK = 3  # pseudo-races pulling a sparse history toward the overall average
 
-def build_features(table: pd.DataFrame, quali: pd.DataFrame | None = None) -> pd.DataFrame:
+
+def _shrunk_history(frame, keys, column, prior):
+    """Mean of earlier values within each group, pulled toward a prior."""
+    prev_sum = (
+        frame.groupby(keys)[column].transform(lambda s: s.shift(1).cumsum()).fillna(0)
+    )
+    prev_n = frame.groupby(keys).cumcount()
+    return (prev_sum + SHRINK * prior) / (prev_n + SHRINK)
+
+
+def _add_circuit_features(t: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
+    t = t.merge(events[["season", "round", "circuit"]], on=["season", "round"], how="left")
+    t["_abs_move"] = (t["grid_clean"] - t["finish"]).abs().where(t["classified"])
+    t["_dnf"] = 1.0 - t["classified"].astype(float)
+
+    race = (
+        t.dropna(subset=["circuit"])
+        .groupby(["season", "round", "circuit"], as_index=False)
+        .agg(_abs_move=("_abs_move", "mean"), _dnf=("_dnf", "mean"))
+        .sort_values(["season", "round"])
+        .reset_index(drop=True)
+    )
+    prior_move = race["_abs_move"].expanding().mean().shift(1)
+    prior_dnf = race["_dnf"].expanding().mean().shift(1)
+    race["circuit_abs_move"] = _shrunk_history(race, ["circuit"], "_abs_move", prior_move)
+    race["circuit_dnf_rate"] = _shrunk_history(race, ["circuit"], "_dnf", prior_dnf)
+    t = t.merge(
+        race[["season", "round", "circuit_abs_move", "circuit_dnf_rate"]],
+        on=["season", "round"],
+        how="left",
+    )
+
+    t["_gain"] = t["grid_clean"] - t["finish"]
+    t["driver_circuit_gain"] = _shrunk_history(t, ["driver_id", "circuit"], "_gain", 0.0)
+    return t
+
+def build_features(
+    table: pd.DataFrame,
+    quali: pd.DataFrame | None = None,
+    events: pd.DataFrame | None = None,
+) -> pd.DataFrame:
     """One row per driver per race. Features use only strictly earlier races."""
     t = table.sort_values(["season", "round", "driver_id"]).reset_index(drop=True)
     race = t.groupby(["season", "round"])
@@ -47,13 +93,20 @@ def build_features(table: pd.DataFrame, quali: pd.DataFrame | None = None) -> pd
     else:
         t = t.merge(quali, on=["season", "round", "driver_id"], how="left")
 
+    if events is None:
+        for name in CIRCUIT_FEATURES:
+            t[name] = float("nan")
+    else:
+        t = _add_circuit_features(t, events)
+
     return t[KEYS + ["finish"] + FEATURES]
 
 
 def main() -> int:
     table = pd.read_parquet(config.PROCESSED / "race_results.parquet")
     quali = pd.read_parquet(config.PROCESSED / "quali_results.parquet")
-    features = build_features(table, quali)
+    events = pd.read_parquet(config.PROCESSED / "events.parquet")
+    features = build_features(table, quali, events)
     features.to_parquet(config.PROCESSED / "features.parquet", index=False)
     print(features.shape)
     print(features[FEATURES].isna().mean().round(3))

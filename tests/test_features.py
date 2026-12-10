@@ -66,3 +66,25 @@ def test_quali_features_are_joined_per_driver():
     first = features[features["round"] == 1].set_index("driver")
     assert first.loc["BBB", "quali_gap_pct"] == 1.5
     assert features[features["round"] == 2]["quali_gap_pct"].isna().all()
+
+def test_circuit_features_ignore_current_and_future_results():
+    events = pd.DataFrame(
+        {"season": [2019] * 3, "round": [1, 2, 3], "circuit": ["x"] * 3}
+    )
+    base = _table()
+    altered = base.copy()
+    late = altered["round"] >= 2
+    altered.loc[late, "finish"] = 20.0
+    altered.loc[late, "classified"] = False
+
+    a = build_features(base, events=events)
+    b = build_features(altered, events=events)
+
+    circuit = ["circuit_abs_move", "circuit_dnf_rate", "driver_circuit_gain"]
+    early = a["round"] <= 2  # race 2 may only use race 1
+    pd.testing.assert_frame_equal(
+        a.loc[early, circuit].reset_index(drop=True),
+        b.loc[early, circuit].reset_index(drop=True),
+    )
+    # race 3 does see race 2, so it must differ
+    assert not a.loc[~early, "circuit_dnf_rate"].equals(b.loc[~early, "circuit_dnf_rate"])
