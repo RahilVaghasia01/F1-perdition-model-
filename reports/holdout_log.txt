@@ -1,0 +1,2 @@
+2026-12-16T02:35:00.162369+00:00 probabilities: podium_brier model=0.0646 baseline=0.0654; dnf_brier model=0.1104 baseline=0.1094
+2026-12-16T02:35:07.546538+00:00 spearman: grid=0.684, constructor_form=0.610, lgbm=0.697, lgbm_resid=0.702
