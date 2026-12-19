@@ -22,6 +22,7 @@ SESSION_FEATURES = [
 ]
 MIN_DRIVERS = 5
 RIDGE_ALPHA = 20.0  # untuned: a mild penalty, not chosen by looking at results
+FROZEN_MODEL = "ridge"  # chosen on 2019-2023 only, before the hold-out was scored
 
 
 def feature_columns(stage: int) -> list[str]:
@@ -200,13 +201,13 @@ def evaluate(data: pd.DataFrame, pick) -> dict[int, dict[str, pd.DataFrame]]:
         for name in models:
             _print_comparison(results[best], results[name], name)
 
-    print("\nEnsemble: what the extra sessions add over S0 (positive = later stage better)")
+    print(f"\n{FROZEN_MODEL}: what the extra sessions add over S0 (positive = later stage better)")
     for stage in STAGES[1:]:
-        later, first = by_stage[stage]["ensemble"], by_stage[0]["ensemble"]
+        later, first = by_stage[stage][FROZEN_MODEL], by_stage[0][FROZEN_MODEL]
         if later.empty or first.empty:
             continue
         print(f" S{stage} vs S0")
-        _print_comparison(first, later, "ensemble")
+        _print_comparison(first, later, FROZEN_MODEL)
     return by_stage
 
 
@@ -230,7 +231,7 @@ def main(argv=None) -> int:
         LOG.parent.mkdir(exist_ok=True)
         with LOG.open("a") as f:
             stamp = datetime.now(timezone.utc).isoformat()
-            f.write(f"{stamp} quali spearman: {', '.join(parts)}\n")
+            f.write(f"{stamp} quali (frozen model: {FROZEN_MODEL}) spearman: {', '.join(parts)}\n")
     return 0
 
 

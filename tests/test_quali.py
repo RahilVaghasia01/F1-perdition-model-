@@ -196,3 +196,7 @@ def test_each_model_and_the_ensemble_are_scored():
     for name, frame in results.items():
         assert set(frame["season"]) == {2019, 2020}, name
         assert np.isfinite(frame["spearman"]).all(), name
+
+
+def test_the_frozen_model_is_one_of_the_candidates():
+    assert backtest.FROZEN_MODEL in backtest.FACTORIES

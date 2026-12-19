@@ -1,2 +1,4 @@
 2026-12-16T02:35:00.162369+00:00 probabilities: podium_brier model=0.0646 baseline=0.0654; dnf_brier model=0.1104 baseline=0.1094
 2026-12-16T02:35:07.546538+00:00 spearman: grid=0.684, constructor_form=0.610, lgbm=0.697, lgbm_resid=0.702
+2026-12-19T19:49:52.421868+00:00 quali spearman: S0/lgbm=0.711, S0/ridge=0.727, S0/ensemble=0.731, S1/lgbm=0.743, S1/ridge=0.732, S1/ensemble=0.745, S2/lgbm=0.763, S2/ridge=0.759, S2/ensemble=0.769, S3/lgbm=0.790, S3/ridge=0.792, S3/ensemble=0.798
+2026-12-19T19:50:20.074874+00:00 quali (frozen model: ridge) spearman: S0/lgbm=0.711, S0/ridge=0.727, S0/ensemble=0.731, S1/lgbm=0.743, S1/ridge=0.732, S1/ensemble=0.745, S2/lgbm=0.763, S2/ridge=0.759, S2/ensemble=0.769, S3/lgbm=0.790, S3/ridge=0.792, S3/ensemble=0.798
